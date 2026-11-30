@@ -1,6 +1,8 @@
 use clap::{Parser, Subcommand};
 use keyring::Entry;
 
+use std::process;
+
 const SERVICE_NAME: &str = "CUSTOM_SERVICE_NAME";
 
 #[derive(Parser)]
@@ -23,12 +25,12 @@ enum Commands {
     Save { key: String, value: String },
     #[command(
         visible_alias = "g",
-        after_help = "Examples:\n  nyvopass-cli get github\n  Please do not show password: ghp_xxxxxxxxxxxx\n"
+        after_help = "Examples:\n  nyvopass-cli get github\n  nyvopass-cli g postgres\n"
     )]
     Get { key: String },
     #[command(
         visible_alias = "u",
-        after_help = "Examples:\n  nyvopass-cli update github ghp_xxxxxxxxxxxy\n nyvopass-cli u postgres \"p@ssw0rd!\"\n"
+        after_help = "Examples:\n  nyvopass-cli update github ghp_xxxxxxxxxxxy\n  nyvopass-cli u postgres \"p@ssw0rD!\"\n"
     )]
     Update { key: String, value: String },
 }
@@ -37,30 +39,55 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.commands {
-        Commands::Save { key, value } => match Entry::new(SERVICE_NAME, &key) {
-            Ok(entry) => {
-                let _ = entry.set_password(&value);
+        Commands::Save { key, value } => {
+            let entry = get_entry(&key);
+            if entry.get_password().is_ok() {
+                eprintln!("Error: key '{key}' already exists. Use 'update' to overwrite");
+                process::exit(1);
             }
-            Err(_) => {
-                println!("Error occured. Maybe you do not have enough rules:(");
+
+            if let Err(e) = entry.set_password(&value) {
+                eprintln!("Failed to save '{}': {}", key, e);
+                process::exit(1);
             }
-        },
-        Commands::Get { key } => match Entry::new(SERVICE_NAME, &key) {
-            Ok(entry) => match entry.get_password() {
-                Ok(password) => println!("Please do not show password: {}", password),
-                Err(_) => println!("Error occured. Maybe you do not have enough rules:("),
-            },
-            Err(_) => {
-                println!("Error occured. Maybe you do not have enough rules:(");
+
+            eprintln!("Saved '{}' to OS keychain", key);
+        }
+        Commands::Get { key } => {
+            let entry = get_entry(&key);
+            match entry.get_password() {
+                Ok(passoword) => println!("{}", passoword),
+                Err(keyring::Error::NoEntry) => {
+                    eprintln!("Error: key '{}' not found in OS keychain", key);
+                    process::exit(1);
+                }
+                Err(e) => {
+                    eprintln!("Failed to read '{}': {}", key, e);
+                    process::exit(1);
+                }
             }
-        },
-        Commands::Update { key, value } => match Entry::new(SERVICE_NAME, &key) {
-            Ok(entry) => {
-                let _ = entry.set_password(&value);
+        }
+        Commands::Update { key, value } => {
+            let entry = get_entry(&key);
+
+            if let Err(keyring::Error::NoEntry) = entry.get_password() {
+                eprintln!("Error: key '{}' not found in OS keychain", key);
+                process::exit(1);
             }
-            Err(_) => {
-                println!("Error occured. Maybe you do not have enough rules:(");
+
+            if let Err(e) = entry.set_password(&value) {
+                eprintln!("Failed to update '{}': {}", key, e);
+                process::exit(1);
             }
-        },
+
+            println!("Updated '{}' in OS keychain", key)
+        }
     };
+}
+
+fn get_entry(key: &str) -> Entry {
+    Entry::new(SERVICE_NAME, key).unwrap_or_else(|err| {
+        eprintln!("Keyring initialization error: {}", err);
+        process::exit(1)
+    })
 }
