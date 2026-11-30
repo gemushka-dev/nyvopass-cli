@@ -2,6 +2,9 @@
 name = "nyvopass-cli"
 version = "0.1.0"
 edition = "2024"
+authors = ["gemushka-dev"]
+description = "Fast CLI utility for managing passwords inside OS keychain"
+license = "MIT"
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
