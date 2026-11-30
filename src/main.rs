@@ -16,8 +16,20 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    #[command(
+        visible_alias = "s",
+        after_help = "Examples:\n  nyvopass-cli save github ghp_xxxxxxxxxxxx\n  nyvopass-cli s postgres \"p@ssw0rd!\"\n"
+    )]
     Save { key: String, value: String },
+    #[command(
+        visible_alias = "g",
+        after_help = "Examples:\n  nyvopass-cli get github\n  Please do not show password: ghp_xxxxxxxxxxxx\n"
+    )]
     Get { key: String },
+    #[command(
+        visible_alias = "u",
+        after_help = "Examples:\n  nyvopass-cli update github ghp_xxxxxxxxxxxy\n nyvopass-cli u postgres \"p@ssw0rd!\"\n"
+    )]
     Update { key: String, value: String },
 }
 
