@@ -38,6 +38,11 @@ enum Commands {
         after_help = "Examples:\n  nyvopass-cli update github ghp_xxxxxxxxxxxy\n  nyvopass-cli u postgres \"p@ssw0rD!\"\n"
     )]
     Update { key: String, value: String },
+    #[command(
+        visible_alias = "d",
+        after_help = "Examples:\n  nyvopass-cli delete github\n  nyvopass-cli d github\n"
+    )]
+    Delete { key: String },
 }
 
 fn main() {
@@ -86,6 +91,20 @@ fn main() {
             }
 
             println!("Updated '{}' in OS keychain", key)
+        }
+        Commands::Delete { key } => {
+            let entry = get_entry(&key);
+            match entry.delete_credential() {
+                Ok(_) => println!("Deleted '{}' in OS keychain", key),
+                Err(keyring::Error::NoEntry) => {
+                    eprintln!("Error: key '{}' not found in OS keychain", key);
+                    process::exit(1);
+                }
+                Err(e) => {
+                    eprintln!("Failed to delete '{}': {}", key, e);
+                    process::exit(1);
+                }
+            }
         }
     };
 }
