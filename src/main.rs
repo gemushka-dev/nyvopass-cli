@@ -3,7 +3,7 @@ use keyring::Entry;
 
 use std::process;
 
-const SERVICE_NAME: &str = "CUSTOM_SERVICE_NAME";
+const SERVICE_NAME: &str = "nyvopasscli-service-gemushka-dev";
 
 #[derive(Parser)]
 #[command(
@@ -22,7 +22,12 @@ enum Commands {
         visible_alias = "s",
         after_help = "Examples:\n  nyvopass-cli save github ghp_xxxxxxxxxxxx\n  nyvopass-cli s postgres \"p@ssw0rd!\"\n"
     )]
-    Save { key: String, value: String },
+    Save {
+        key: String,
+        value: String,
+        #[arg(long, short)]
+        force: bool,
+    },
     #[command(
         visible_alias = "g",
         after_help = "Examples:\n  nyvopass-cli get github\n  nyvopass-cli g postgres\n"
@@ -39,9 +44,9 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.commands {
-        Commands::Save { key, value } => {
+        Commands::Save { key, value, force } => {
             let entry = get_entry(&key);
-            if entry.get_password().is_ok() {
+            if entry.get_password().is_ok() && !force {
                 eprintln!("Error: key '{key}' already exists. Use 'update' to overwrite");
                 process::exit(1);
             }
@@ -51,7 +56,7 @@ fn main() {
                 process::exit(1);
             }
 
-            eprintln!("Saved '{}' to OS keychain", key);
+            println!("Saved '{}' to OS keychain", key);
         }
         Commands::Get { key } => {
             let entry = get_entry(&key);
